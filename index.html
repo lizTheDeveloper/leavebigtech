@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Leave the Stack — Open Source Migration Service</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,600;0,9..144,800;1,9..144,400&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #0e0f0c;
+    --bg-deep: #080905;
+    --paper: #ece4d0;
+    --ink: #0a0a07;
+    --muted: #6b6a5c;
+    --phosphor: #9bff6a;
+    --phosphor-dim: #4a7d34;
+    --rust: #d14a2a;
+    --ochre: #d7a84b;
+    --border: rgba(236, 228, 208, 0.14);
+    --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace;
+    --serif: "Fraunces", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--paper);
+    font-family: var(--serif);
+    font-size: 17px;
+    line-height: 1.55;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Film grain overlay */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 100;
+    opacity: 0.06;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* Scanline effect */
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 99;
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent 3px,
+      rgba(0, 0, 0, 0.08) 3px,
+      rgba(0, 0, 0, 0.08) 4px
+    );
+    opacity: 0.4;
+  }
+
+  .container {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 0 32px;
+  }
+
+  /* ===== TOP BAR ===== */
+  .topbar {
+    border-bottom: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 14px 0;
+    position: relative;
+    z-index: 10;
+  }
+  .topbar .container {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+  .topbar .brand {
+    color: var(--paper);
+    font-weight: 700;
+  }
+  .topbar .brand::before {
+    content: "▮ ";
+    color: var(--phosphor);
+    animation: blink 1.2s steps(2) infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+  .topbar .dispatch {
+    color: var(--muted);
+  }
+  .topbar .dispatch strong {
+    color: var(--ochre);
+    font-weight: 700;
+  }
+
+  /* ===== HERO ===== */
+  .hero {
+    padding: 80px 0 100px;
+    position: relative;
+    border-bottom: 1px solid var(--border);
+  }
+  .hero .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 60px;
+    align-items: end;
+  }
+  .hero .eyebrow {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--phosphor);
+    margin-bottom: 28px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .hero .eyebrow::before {
+    content: "";
+    width: 32px;
+    height: 1px;
+    background: var(--phosphor);
+  }
+  .hero h1 {
+    font-family: var(--serif);
+    font-weight: 300;
+    font-size: clamp(56px, 8vw, 120px);
+    line-height: 0.94;
+    letter-spacing: -0.03em;
+    margin-bottom: 32px;
+  }
+  .hero h1 em {
+    font-style: italic;
+    font-weight: 400;
+    color: var(--ochre);
+  }
+  .hero h1 .strike {
+    position: relative;
+    color: var(--muted);
+    font-weight: 400;
+  }
+  .hero h1 .strike::after {
+    content: "";
+    position: absolute;
+    left: -4%;
+    right: -4%;
+    top: 52%;
+    height: 6px;
+    background: var(--rust);
+    transform: rotate(-3deg);
+  }
+  .hero .lede {
+    font-size: 20px;
+    line-height: 1.5;
+    color: rgba(236, 228, 208, 0.78);
+    max-width: 48ch;
+    margin-bottom: 36px;
+  }
+  .hero .lede strong {
+    color: var(--paper);
+    font-weight: 600;
+  }
+  .hero .cta-row {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--phosphor);
+    color: var(--ink);
+    border: none;
+    padding: 16px 28px;
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all 0.2s ease;
+    border: 2px solid var(--phosphor);
+  }
+  .btn-primary:hover {
+    background: transparent;
+    color: var(--phosphor);
+    box-shadow: 0 0 30px rgba(155, 255, 106, 0.3);
+  }
+  .btn-secondary {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--paper);
+    text-decoration: none;
+    border-bottom: 1px solid var(--muted);
+    padding-bottom: 4px;
+    transition: all 0.2s ease;
+  }
+  .btn-secondary:hover { color: var(--ochre); border-color: var(--ochre); }
+
+  /* Terminal panel right side */
+  .terminal {
+    background: var(--bg-deep);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.8;
+    overflow: hidden;
+    box-shadow: 0 40px 80px rgba(0,0,0,0.5);
+  }
+  .terminal-head {
+    background: rgba(255,255,255,0.03);
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .terminal-head .dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: #3a3a30;
+  }
+  .terminal-head .dot:nth-child(1) { background: #d14a2a; }
+  .terminal-head .dot:nth-child(2) { background: var(--ochre); }
+  .terminal-head .dot:nth-child(3) { background: var(--phosphor-dim); }
+  .terminal-head .label { margin-left: auto; }
+  .terminal-body {
+    padding: 24px 22px 28px;
+    color: rgba(236, 228, 208, 0.9);
+  }
+  .terminal-body .prompt { color: var(--phosphor); }
+  .terminal-body .comment { color: var(--muted); }
+  .terminal-body .rust { color: var(--rust); }
+  .terminal-body .ochre { color: var(--ochre); }
+  .terminal-body .line { display: block; }
+  .terminal-body .arrow { color: var(--ochre); }
+  .cursor-blink {
+    display: inline-block;
+    width: 8px;
+    height: 14px;
+    background: var(--phosphor);
+    vertical-align: middle;
+    margin-left: 2px;
+    animation: blink 1s steps(2) infinite;
+  }
+
+  /* ===== MANIFESTO SECTION ===== */
+  .manifesto {
+    padding: 100px 0;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, var(--bg) 0%, rgba(20, 22, 17, 1) 100%);
+  }
+  .section-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 48px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .section-label .num {
+    color: var(--phosphor);
+    font-weight: 700;
+  }
+  .section-label .rule {
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+  .manifesto h2 {
+    font-family: var(--serif);
+    font-weight: 300;
+    font-size: clamp(36px, 5vw, 64px);
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    max-width: 22ch;
+    margin-bottom: 56px;
+  }
+  .manifesto h2 em {
+    font-style: italic;
+    color: var(--ochre);
+  }
+  .manifesto-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 48px;
+  }
+  .pillar {
+    border-top: 2px solid var(--paper);
+    padding-top: 24px;
+  }
+  .pillar .pillar-num {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    color: var(--phosphor);
+    margin-bottom: 12px;
+  }
+  .pillar h3 {
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: 28px;
+    line-height: 1.15;
+    margin-bottom: 16px;
+    letter-spacing: -0.01em;
+  }
+  .pillar p {
+    color: rgba(236, 228, 208, 0.72);
+    font-size: 16px;
+  }
+
+  /* ===== MIGRATION TABLE ===== */
+  .migration {
+    padding: 100px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .migration h2 {
+    font-family: var(--serif);
+    font-weight: 300;
+    font-size: clamp(36px, 5vw, 64px);
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    max-width: 18ch;
+    margin-bottom: 56px;
+  }
+  .migration h2 em { font-style: italic; color: var(--ochre); }
+  .mig-table {
+    font-family: var(--mono);
+    font-size: 14px;
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .mig-table thead th {
+    text-align: left;
+    padding: 14px 0;
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 500;
+    border-bottom: 1px solid var(--border);
+  }
+  .mig-table td {
+    padding: 20px 0;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+  .mig-table td.from {
+    color: var(--muted);
+    text-decoration: line-through;
+    text-decoration-color: var(--rust);
+    text-decoration-thickness: 2px;
+    width: 32%;
+  }
+  .mig-table td.arrow {
+    color: var(--phosphor);
+    width: 60px;
+    font-weight: 700;
+  }
+  .mig-table td.to {
+    color: var(--paper);
+    font-weight: 500;
+    width: 32%;
+  }
+  .mig-table td.note {
+    color: rgba(236, 228, 208, 0.55);
+    font-size: 12px;
+    font-family: var(--serif);
+    font-style: italic;
+  }
+  .mig-table tr:hover td.to { color: var(--phosphor); }
+  .mig-table tr:hover td.from { color: rgba(236, 228, 208, 0.4); }
+
+  /* ===== PROCESS ===== */
+  .process {
+    padding: 100px 0;
+    border-bottom: 1px solid var(--border);
+    background: rgba(20, 22, 17, 1);
+  }
+  .process h2 {
+    font-family: var(--serif);
+    font-weight: 300;
+    font-size: clamp(36px, 5vw, 64px);
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    max-width: 20ch;
+    margin-bottom: 56px;
+  }
+  .process h2 em { font-style: italic; color: var(--ochre); }
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 24px;
+  }
+  .step {
+    position: relative;
+    padding: 24px;
+    background: rgba(0,0,0,0.25);
+    border: 1px solid var(--border);
+  }
+  .step .big-num {
+    font-family: var(--serif);
+    font-weight: 300;
+    font-size: 72px;
+    line-height: 1;
+    color: var(--ochre);
+    margin-bottom: 20px;
+    font-style: italic;
+  }
+  .step h4 {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--phosphor);
+    margin-bottom: 12px;
+  }
+  .step p {
+    font-size: 15px;
+    color: rgba(236, 228, 208, 0.75);
+  }
+
+  /* ===== FORM SECTION ===== */
+  .signup {
+    padding: 120px 0;
+    position: relative;
+    background:
+      radial-gradient(ellipse at top, rgba(155, 255, 106, 0.06) 0%, transparent 60%),
+      var(--bg);
+    border-bottom: 1px solid var(--border);
+  }
+  .signup-inner {
+    max-width: 780px;
+    margin: 0 auto;
+    text-align: center;
+  }
+  .signup .tag {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--phosphor);
+    margin-bottom: 24px;
+  }
+  .signup h2 {
+    font-family: var(--serif);
+    font-weight: 300;
+    font-size: clamp(44px, 6vw, 88px);
+    line-height: 1;
+    letter-spacing: -0.03em;
+    margin-bottom: 24px;
+  }
+  .signup h2 em { font-style: italic; color: var(--ochre); }
+  .signup .sub {
+    font-size: 18px;
+    color: rgba(236, 228, 208, 0.7);
+    margin-bottom: 48px;
+    max-width: 52ch;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .form-card {
+    background: var(--bg-deep);
+    border: 1px solid var(--border);
+    padding: 40px;
+    text-align: left;
+    box-shadow: 0 40px 100px rgba(0,0,0,0.6);
+  }
+  .form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    margin-bottom: 20px;
+  }
+  .field { display: flex; flex-direction: column; gap: 8px; }
+  .field.full { grid-column: 1 / -1; }
+  .field label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .field label .req { color: var(--rust); }
+  .field input,
+  .field select,
+  .field textarea {
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--border);
+    color: var(--paper);
+    font-family: var(--mono);
+    font-size: 15px;
+    padding: 10px 0;
+    outline: none;
+    transition: border-color 0.2s ease;
+    border-radius: 0;
+  }
+  .field textarea { resize: vertical; min-height: 90px; font-family: var(--serif); font-size: 16px; line-height: 1.5; }
+  .field input:focus,
+  .field select:focus,
+  .field textarea:focus {
+    border-bottom-color: var(--phosphor);
+  }
+  .field select {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%239bff6a' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 4px center;
+    padding-right: 24px;
+  }
+  .field select option { background: var(--bg-deep); color: var(--paper); }
+
+  .submit-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 32px;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+  .submit-row .privacy {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+  }
+  .submit-row .privacy::before { content: "▪ "; color: var(--phosphor); }
+
+  .form-success {
+    display: none;
+    padding: 40px;
+    text-align: center;
+  }
+  .form-success.show { display: block; }
+  .form-success .check {
+    font-family: var(--mono);
+    color: var(--phosphor);
+    font-size: 12px;
+    letter-spacing: 0.2em;
+    margin-bottom: 16px;
+  }
+  .form-success h3 {
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: 32px;
+    font-style: italic;
+    margin-bottom: 12px;
+  }
+  .form-success p {
+    color: rgba(236, 228, 208, 0.72);
+    max-width: 44ch;
+    margin: 0 auto;
+  }
+
+  /* ===== FOOTER ===== */
+  footer {
+    padding: 48px 0 40px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+  }
+  footer .container {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+  footer a { color: var(--paper); text-decoration: none; border-bottom: 1px dotted var(--muted); }
+  footer a:hover { color: var(--phosphor); border-color: var(--phosphor); }
+
+  /* ===== RESPONSIVE ===== */
+  @media (max-width: 900px) {
+    .hero .grid { grid-template-columns: 1fr; gap: 48px; }
+    .manifesto-grid { grid-template-columns: 1fr; gap: 32px; }
+    .steps { grid-template-columns: repeat(2, 1fr); }
+    .form-row { grid-template-columns: 1fr; }
+    .mig-table td.note { display: none; }
+  }
+  @media (max-width: 560px) {
+    .container { padding: 0 20px; }
+    .hero { padding: 48px 0 60px; }
+    .manifesto, .migration, .process, .signup { padding: 64px 0; }
+    .steps { grid-template-columns: 1fr; }
+    .form-card { padding: 24px; }
+    .mig-table { font-size: 12px; }
+  }
+
+  /* Entrance animations */
+  .reveal { opacity: 0; transform: translateY(20px); animation: reveal 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+  .reveal.d1 { animation-delay: 0.1s; }
+  .reveal.d2 { animation-delay: 0.25s; }
+  .reveal.d3 { animation-delay: 0.4s; }
+  .reveal.d4 { animation-delay: 0.55s; }
+  @keyframes reveal { to { opacity: 1; transform: translateY(0); } }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="container">
+    <div class="brand">LEAVE THE STACK / an open-source migration service</div>
+    <div class="dispatch">Dispatch № 001 &nbsp;·&nbsp; <strong>Now booking Q2 2026</strong></div>
+  </div>
+</div>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="container">
+    <div class="grid">
+      <div>
+        <div class="eyebrow reveal d1">Migration service for self-sovereign orgs</div>
+        <h1 class="reveal d2">
+          Own <em>your</em><br />
+          infrastructure.<br />
+          <span class="strike">Rent</span> nothing.
+        </h1>
+        <p class="lede reveal d3">
+          We move your business off surveillance-adjacent big tech and onto self-hosted, open-source alternatives you actually control. <strong>Same capabilities. None of the lock-in. A fraction of the cost.</strong>
+        </p>
+        <div class="cta-row reveal d4">
+          <a href="#signup" class="btn-primary">→ Start your migration</a>
+          <a href="#how" class="btn-secondary">See how it works</a>
+        </div>
+      </div>
+
+      <div class="terminal reveal d3">
+        <div class="terminal-head">
+          <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+          <span class="label">~/migrations/acme-corp</span>
+        </div>
+        <div class="terminal-body">
+          <span class="line"><span class="comment"># week 1 — audit + plan</span></span>
+          <span class="line"><span class="prompt">$</span> audit --stack gcp,workspace,slack</span>
+          <span class="line"><span class="arrow">→</span> <span class="rust">$8,412/mo</span> burn &nbsp;·&nbsp; <span class="rust">17</span> surveillance vectors</span>
+          <br />
+          <span class="line"><span class="comment"># week 2–4 — migrate</span></span>
+          <span class="line"><span class="prompt">$</span> migrate gcp <span class="arrow">→</span> <span class="ochre">hetzner</span></span>
+          <span class="line"><span class="prompt">$</span> migrate workspace <span class="arrow">→</span> <span class="ochre">nextcloud</span></span>
+          <span class="line"><span class="prompt">$</span> migrate slack <span class="arrow">→</span> <span class="ochre">matrix</span></span>
+          <br />
+          <span class="line"><span class="comment"># week 5 — handoff</span></span>
+          <span class="line"><span class="arrow">→</span> new burn: <span style="color: var(--phosphor);">$641/mo</span></span>
+          <span class="line"><span class="arrow">→</span> savings: <span style="color: var(--phosphor);">$93k/yr</span></span>
+          <span class="line"><span class="prompt">$</span><span class="cursor-blink"></span></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- MANIFESTO -->
+<section class="manifesto">
+  <div class="container">
+    <div class="section-label">
+      <span class="num">01</span> <span>Why migrate</span> <span class="rule"></span>
+    </div>
+    <h2>Three good reasons. <em>Pick any.</em> They all point the same direction.</h2>
+
+    <div class="manifesto-grid">
+      <div class="pillar">
+        <div class="pillar-num">I.</div>
+        <h3>Your data stops being someone else's product.</h3>
+        <p>When you host it, you own it. No scraped training sets, no third-party subpoena channels, no silent policy changes that repossess what you built.</p>
+      </div>
+      <div class="pillar">
+        <div class="pillar-num">II.</div>
+        <h3>Your bill stops compounding against you.</h3>
+        <p>Cloud economics are rent. Per-seat, per-query, per-gigabyte. Self-hosted infrastructure on bare metal runs 5–20× cheaper at small-to-mid scale. The math is not subtle.</p>
+      </div>
+      <div class="pillar">
+        <div class="pillar-num">III.</div>
+        <h3>Your stack starts reflecting your values.</h3>
+        <p>If the vendor's ethics matter to your customers — or to you — "we just use what everyone uses" stops being a neutral choice. Divestment is a product.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- MIGRATION TABLE -->
+<section class="migration" id="how">
+  <div class="container">
+    <div class="section-label">
+      <span class="num">02</span> <span>What we move</span> <span class="rule"></span>
+    </div>
+    <h2>From <em>their</em> stack to <em>yours</em>.</h2>
+
+    <table class="mig-table">
+      <thead>
+        <tr><th>You're leaving</th><th></th><th>You're moving to</th><th>Notes</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="from">Google Cloud / AWS</td><td class="arrow">→</td><td class="to">Hetzner / bare metal</td><td class="note">Dramatic cost cuts at most SMB scales.</td></tr>
+        <tr><td class="from">Google Workspace</td><td class="arrow">→</td><td class="to">Nextcloud + Mailcow</td><td class="note">Docs, drive, calendar, mail. All yours.</td></tr>
+        <tr><td class="from">Slack</td><td class="arrow">→</td><td class="to">Matrix / Rocket.Chat</td><td class="note">E2E encrypted, federated.</td></tr>
+        <tr><td class="from">GitHub</td><td class="arrow">→</td><td class="to">Gitea / Forgejo</td><td class="note">CI included. No copilot scraping.</td></tr>
+        <tr><td class="from">Notion</td><td class="arrow">→</td><td class="to">AppFlowy / Outline</td><td class="note">Drop-in replacement, yours to host.</td></tr>
+        <tr><td class="from">Zoom</td><td class="arrow">→</td><td class="to">Jitsi / LiveKit</td><td class="note">No recordings leaving your network.</td></tr>
+        <tr><td class="from">Auth0 / Okta</td><td class="arrow">→</td><td class="to">Authentik / Keycloak</td><td class="note">SSO you actually control.</td></tr>
+        <tr><td class="from">Mailchimp / SendGrid</td><td class="arrow">→</td><td class="to">Listmonk + Postal</td><td class="note">Newsletter + transactional, self-hosted.</td></tr>
+        <tr><td class="from">Analytics (GA4)</td><td class="arrow">→</td><td class="to">Plausible / Umami</td><td class="note">GDPR-clean. No cookie banner needed.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- PROCESS -->
+<section class="process">
+  <div class="container">
+    <div class="section-label">
+      <span class="num">03</span> <span>How it works</span> <span class="rule"></span>
+    </div>
+    <h2>Four weeks. <em>One migration.</em> Zero downtime.</h2>
+
+    <div class="steps">
+      <div class="step">
+        <div class="big-num">i.</div>
+        <h4>Audit</h4>
+        <p>We inventory your stack, your spend, your lock-in surface. You get a written migration plan with costs, timeline, and risks — before you commit to anything.</p>
+      </div>
+      <div class="step">
+        <div class="big-num">ii.</div>
+        <h4>Provision</h4>
+        <p>We stand up your new infrastructure on your accounts, your domains. You hold every credential from day one. No vendor intermediary.</p>
+      </div>
+      <div class="step">
+        <div class="big-num">iii.</div>
+        <h4>Migrate</h4>
+        <p>Data moves in parallel so your team keeps working. Weekly cutover windows. Rollback paths documented. Nothing flipped until it's tested.</p>
+      </div>
+      <div class="step">
+        <div class="big-num">iv.</div>
+        <h4>Handoff</h4>
+        <p>Runbooks, monitoring, training for whoever's on call. Optional retainer if you want us to keep the lights on. Either way, you're never captive.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SIGNUP FORM -->
+<section class="signup" id="signup">
+  <div class="container">
+    <div class="signup-inner">
+      <div class="tag reveal d1">◆ REQUEST A MIGRATION AUDIT ◆</div>
+      <h2 class="reveal d2">Tell us what you're <em>running.</em></h2>
+      <p class="sub reveal d3">
+        Send a few lines about your current stack and we'll get back within two business days with an audit scope, a rough cost estimate, and an honest answer on whether we're a fit.
+      </p>
+
+      <div class="form-card reveal d4" id="form-card">
+        <form id="migration-form" onsubmit="return submitForm(event)">
+          <div class="form-row">
+            <div class="field">
+              <label for="name">Name <span class="req">*</span></label>
+              <input id="name" name="name" type="text" required autocomplete="name" />
+            </div>
+            <div class="field">
+              <label for="email">Email <span class="req">*</span></label>
+              <input id="email" name="email" type="email" required autocomplete="email" />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="field">
+              <label for="company">Company / Org</label>
+              <input id="company" name="company" type="text" autocomplete="organization" />
+            </div>
+            <div class="field">
+              <label for="size">Team size</label>
+              <select id="size" name="size">
+                <option value="">—</option>
+                <option>Just me</option>
+                <option>2–10</option>
+                <option>11–50</option>
+                <option>51–200</option>
+                <option>200+</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="field full">
+              <label for="stack">What are you running now?</label>
+              <textarea id="stack" name="stack" placeholder="e.g. GCP + Workspace + Slack + Notion + GitHub. Roughly $6k/mo."></textarea>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="field full">
+              <label for="why">Why now? <span style="color: var(--muted); text-transform: none; letter-spacing: 0;">(optional)</span></label>
+              <textarea id="why" name="why" placeholder="Cost, privacy, values, a specific incident — whatever's driving this."></textarea>
+            </div>
+          </div>
+
+          <div class="submit-row">
+            <div class="privacy">We don't use a tracker. This form emails us directly.</div>
+            <button type="submit" class="btn-primary">→ Send audit request</button>
+          </div>
+        </form>
+
+        <div class="form-success" id="form-success">
+          <div class="check">◆ TRANSMISSION SENT ◆</div>
+          <h3>Your email client should be open.</h3>
+          <p>Hit send and we'll be in touch within two business days. If nothing opened, email <a href="mailto:liz@themultiverse.school" style="color: var(--phosphor);">liz@themultiverse.school</a> directly.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="container">
+    <div>A service of <strong style="color: var(--paper);">The Multiverse School</strong> &nbsp;·&nbsp; © 2026</div>
+    <div><a href="mailto:liz@themultiverse.school">liz@themultiverse.school</a></div>
+  </div>
+</footer>
+
+<script>
+  function submitForm(e) {
+    e.preventDefault();
+    const f = e.target;
+    const name = f.name.value.trim();
+    const email = f.email.value.trim();
+    const company = f.company.value.trim();
+    const size = f.size.value.trim();
+    const stack = f.stack.value.trim();
+    const why = f.why.value.trim();
+
+    const subject = `Migration audit request — ${company || name}`;
+    const body =
+      `Name: ${name}\n` +
+      `Email: ${email}\n` +
+      `Company: ${company || '—'}\n` +
+      `Team size: ${size || '—'}\n\n` +
+      `Current stack:\n${stack || '—'}\n\n` +
+      `Why now:\n${why || '—'}\n`;
+
+    const mailto = `mailto:liz@themultiverse.school?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    window.location.href = mailto;
+
+    // Reveal confirmation regardless — some clients don't trigger a navigation event.
+    setTimeout(() => {
+      document.getElementById('migration-form').style.display = 'none';
+      document.getElementById('form-success').classList.add('show');
+    }, 400);
+
+    return false;
+  }
+</script>
+
+</body>
+</html>
